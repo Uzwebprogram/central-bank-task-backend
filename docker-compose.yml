@@ -1,0 +1,113 @@
+name: urm
+
+x-api-env: &api-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgres://urm:${POSTGRES_PASSWORD}@postgres:5432/urm
+  PUBLIC_URL: ${PUBLIC_URL}
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+  KEYCLOAK_PUBLIC_URL: ${PUBLIC_URL}/auth
+  KEYCLOAK_REALM: urm
+  KEYCLOAK_CLIENT_ID: urm-web
+  KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+  KEYCLOAK_ADMIN_CLIENT_ID: urm-admin
+  KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+  SESSION_ENC_KEY: ${SESSION_ENC_KEY}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: urm
+      POSTGRES_USER: urm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-keycloak.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U urm -d urm']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  keycloak:
+    build: ./infra/keycloak
+    restart: unless-stopped
+    environment:
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_URL}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: 'true'
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      PUBLIC_URL: ${PUBLIC_URL}
+      API_INTERNAL_URL: http://api:3000
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [internal]
+
+  api:
+    build: .
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [internal]
+
+  seed:
+    build: .
+    command: ['node', 'dist/database/cli.js', 'seed']
+    environment:
+      <<: *api-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-true}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: 'no'
+    networks: [internal]
+
+  web:
+    build:
+      context: ./infra/nginx
+      additional_contexts:
+        frontend: ${FRONTEND_DIR:-../central-bank-task}
+    restart: unless-stopped
+    ports:
+      - '${HTTP_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+volumes:
+  pgdata:
+
+networks:
+  internal:

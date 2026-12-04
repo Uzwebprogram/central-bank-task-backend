@@ -37,6 +37,7 @@ export interface SessionUser {
   lastName: string;
   email: string;
   roles: RoleCode[];
+  lastLoginAt: string | null;
 }
 
 export interface SessionInfo {

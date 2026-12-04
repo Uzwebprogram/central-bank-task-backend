@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 
 export type Sql = postgres.Sql;
+export type Queryable = postgres.Sql | postgres.TransactionSql;
 
 export function createSql(url: string, options: postgres.Options<Record<string, never>> = {}): Sql {
   return postgres(url, {

@@ -1,3 +1,4 @@
+import type { SessionContext } from '../modules/auth/sessions.service';
 import type { RoleCode } from '../shared';
 
 declare global {
@@ -13,7 +14,7 @@ declare global {
 
     interface Request {
       user?: AuthenticatedUser;
-      sessionIdHash?: Buffer;
+      session?: SessionContext;
     }
   }
 }

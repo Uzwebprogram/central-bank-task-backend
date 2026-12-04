@@ -67,7 +67,7 @@ async function bootstrap(): Promise<void> {
 }
 
 async function seedWhenReady(databaseUrl: string, log: (msg: string) => void): Promise<void> {
-  for (let attempt = 1; attempt <= 30; attempt++) {
+  for (let attempt = 1; attempt <= 90; attempt++) {
     const sql = createSql(databaseUrl, { max: 1 });
     try {
       await seed(sql, undefined, log);

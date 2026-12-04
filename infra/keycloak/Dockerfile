@@ -2,8 +2,7 @@ FROM quay.io/keycloak/keycloak:26.4 AS builder
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=false \
-    KC_HTTP_RELATIVE_PATH=/auth \
-    KC_FEATURES=""
+    KC_HTTP_RELATIVE_PATH=/auth
 COPY themes/urm /opt/keycloak/themes/urm
 RUN /opt/keycloak/bin/kc.sh build
 

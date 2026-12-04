@@ -1,0 +1,27 @@
+:root {
+  --pf-v5-global--primary-color--100: #1d4ed8;
+  --pf-v5-global--primary-color--200: #1e40af;
+  --pf-v5-global--link--Color: #1d4ed8;
+  --pf-v5-global--link--Color--hover: #1e40af;
+  --pf-v5-global--BorderRadius--sm: 10px;
+}
+
+.pf-v5-c-login {
+  background: linear-gradient(160deg, #1d4ed8 0%, #172554 100%);
+}
+
+.pf-v5-c-login__main {
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgb(15 23 42 / 0.35);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+#kc-header-wrapper {
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}

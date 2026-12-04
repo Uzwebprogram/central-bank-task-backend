@@ -9,6 +9,7 @@ import { createValidationPipe } from './common/pipes/validation.pipe';
 import { AppConfig } from './config/app-config.service';
 import { createSql } from './database/create-sql';
 import { migrate } from './database/migrator';
+import { seed } from './database/seeds/seed';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
@@ -16,7 +17,7 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(Logger);
   app.useLogger(logger);
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.get('TRUST_PROXY_HOPS'));
   app.disable('x-powered-by');
 
   app.use(
@@ -60,6 +61,24 @@ async function bootstrap(): Promise<void> {
   }
 
   await app.listen(config.get('PORT'), '0.0.0.0');
+
+  if (config.get('SEED_ON_START'))
+    void seedWhenReady(config.get('DATABASE_URL'), (msg) => logger.log(msg, 'Seed'));
+}
+
+async function seedWhenReady(databaseUrl: string, log: (msg: string) => void): Promise<void> {
+  for (let attempt = 1; attempt <= 30; attempt++) {
+    const sql = createSql(databaseUrl, { max: 1 });
+    try {
+      await seed(sql, undefined, log);
+      return;
+    } catch (error) {
+      log(`attempt ${attempt} failed: ${error instanceof Error ? error.message : String(error)}`);
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    } finally {
+      await sql.end();
+    }
+  }
 }
 
 void bootstrap();

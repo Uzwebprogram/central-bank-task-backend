@@ -280,7 +280,9 @@ export class AuthController {
       entity: 'session',
       ip: req.ip,
     });
-    const redirectTo = await this.oidc.endSessionUrl(idToken ?? undefined).catch(() => null);
+    const redirectTo = this.config.get('BROWSER_LOGOUT')
+      ? await this.oidc.endSessionUrl(idToken ?? undefined).catch(() => null)
+      : null;
     return { redirectTo };
   }
 

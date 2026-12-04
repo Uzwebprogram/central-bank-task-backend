@@ -167,7 +167,7 @@ describe('auth (e2e)', () => {
   it('logs out, revokes the refresh token and clears the cookie', async () => {
     const agent = await login(ctx, 'aziz.karimov@bank.uz');
     const res = await agent.send('post', '/auth/logout').expect(200);
-    expect(res.body.data.redirectTo).toBe('http://idp.test/logout');
+    expect(res.body.data.redirectTo).toBeNull();
     expect(res.headers['set-cookie']?.toString()).toMatch(/urm_sid=;/);
     expect(ctx.oidc.revoked.length).toBeGreaterThan(0);
     await agent.get('/auth/session').expect(401);

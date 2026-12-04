@@ -27,6 +27,7 @@ export function kcId(email: string): string {
 }
 
 export class FakeOidc implements OidcClient {
+  identity: FakeIdentity | null = null;
   liveRefresh = new Set<string>();
   accessTtl = 300;
   refreshCalls = 0;
@@ -55,6 +56,13 @@ export class FakeOidc implements OidcClient {
     const code = url.searchParams.get('code');
     if (!code) throw new OidcError('no code');
     return this.issue(code);
+  }
+
+  async passwordGrant(email: string, password: string): Promise<TokenSet> {
+    const entry = [...(this.identity?.users.entries() ?? [])].find(([, u]) => u.email === email);
+    if (!entry || entry[1].password !== password) throw new OidcError('invalid', false, 'invalid');
+    if (!entry[1].enabled) throw new OidcError('disabled', false, 'disabled');
+    return this.issue(entry[0]);
   }
 
   async refresh(token: string): Promise<TokenSet> {
@@ -150,6 +158,7 @@ export async function createTestApp(): Promise<TestContext> {
   );
 
   const oidc = new FakeOidc();
+  oidc.identity = identity;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(OIDC_CLIENT)
     .useValue(oidc)
@@ -179,7 +188,7 @@ export interface Agent {
 
 export async function login(ctx: TestContext, email: string): Promise<Agent> {
   const server = ctx.app.getHttpServer();
-  const start = await request(server).get('/api/v1/auth/login?returnTo=/users').expect(303);
+  const start = await request(server).get('/api/v1/auth/sso?returnTo=/users').expect(303);
   const state = new URL(start.headers.location as string).searchParams.get('state');
   const loginCookie = (start.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
   const callback = await request(server)
@@ -200,8 +209,8 @@ export async function login(ctx: TestContext, email: string): Promise<Agent> {
     csrf,
     get: (url) => request(server).get(`/api/v1${url}`).set('Cookie', cookie),
     send: (method, url, body) => {
-      const req = request(server)
-        [method](`/api/v1${url}`)
+      const agent = request(server);
+      const req = agent[method](`/api/v1${url}`)
         .set('Cookie', cookie)
         .set('Origin', ORIGIN)
         .set('X-CSRF-Token', csrf);

@@ -65,6 +65,7 @@ const ru: Dictionary = {
   errors: {
     VALIDATION_ERROR: 'Данные введены неверно',
     UNAUTHORIZED: 'Необходимо войти в систему',
+    INVALID_CREDENTIALS: 'Неверный email или пароль',
     SESSION_EXPIRED: 'Сессия истекла, войдите снова',
     CSRF_INVALID: 'Запрос не подтверждён, обновите страницу и повторите',
     FORBIDDEN: 'У вас нет прав на это действие',
@@ -131,6 +132,7 @@ const en: Dictionary = {
   errors: {
     VALIDATION_ERROR: 'Some fields are invalid',
     UNAUTHORIZED: 'You need to sign in',
+    INVALID_CREDENTIALS: 'Wrong email or password',
     SESSION_EXPIRED: 'Your session has expired, please sign in again',
     CSRF_INVALID: 'Request could not be verified, reload the page and try again',
     FORBIDDEN: "You don't have permission for this action",

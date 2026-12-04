@@ -88,6 +88,24 @@ export class OpenIdClient implements OidcClient {
     }
   }
 
+  async passwordGrant(email: string, password: string): Promise<TokenSet> {
+    const configuration = await this.load();
+    try {
+      const tokens = await oidc.genericGrantRequest(configuration, 'password', {
+        username: email,
+        password,
+        scope: 'openid email profile',
+      });
+      return this.toTokenSet(tokens);
+    } catch (error) {
+      if (error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant') {
+        const disabled = /disabled/i.test(error.error_description ?? '');
+        throw new OidcError('Password grant refused', false, disabled ? 'disabled' : 'invalid');
+      }
+      throw new OidcError(`Password grant failed: ${String(error)}`, false, 'unavailable');
+    }
+  }
+
   async refresh(refreshToken: string): Promise<TokenSet> {
     const configuration = await this.load();
     try {

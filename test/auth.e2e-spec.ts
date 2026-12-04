@@ -29,7 +29,7 @@ describe('auth (e2e)', () => {
   });
 
   it('starts login with a sealed transaction cookie and a safe returnTo', async () => {
-    const res = await request(server()).get('/api/v1/auth/login?returnTo=//evil.com').expect(303);
+    const res = await request(server()).get('/api/v1/auth/sso?returnTo=//evil.com').expect(303);
     expect(res.headers.location).toMatch(/^http:\/\/idp\.test\/authorize\?state=/);
     const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!;
     expect(cookie).toMatch(/^urm_login=v1\./);
@@ -38,7 +38,7 @@ describe('auth (e2e)', () => {
   });
 
   it('refuses a callback with a forged state', async () => {
-    const start = await request(server()).get('/api/v1/auth/login').expect(303);
+    const start = await request(server()).get('/api/v1/auth/sso').expect(303);
     const loginCookie = (start.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
     const res = await request(server())
       .get(`/api/v1/auth/callback?code=${kcId('admin@bank.uz')}&state=forged`)
@@ -54,7 +54,7 @@ describe('auth (e2e)', () => {
   });
 
   it('keeps blocked users out', async () => {
-    const start = await request(server()).get('/api/v1/auth/login').expect(303);
+    const start = await request(server()).get('/api/v1/auth/sso').expect(303);
     const state = new URL(start.headers.location as string).searchParams.get('state');
     const loginCookie = (start.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
     const res = await request(server())

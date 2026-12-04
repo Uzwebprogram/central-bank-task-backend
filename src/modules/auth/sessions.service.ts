@@ -78,8 +78,9 @@ export class SessionsService {
     ip: string | null;
     userAgent: string | null;
     previousLoginAt: Date | null;
-  }): Promise<{ sid: string; expiresAt: Date }> {
+  }): Promise<{ sid: string; csrfToken: string; expiresAt: Date }> {
     const sid = randomToken(32);
+    const csrfToken = randomToken(32);
     const idHash = sha256(sid);
     const enc = this.encryptTokens(idHash, input.tokens);
     const expiresAt = new Date(Date.now() + this.config.get('SESSION_MAX_HOURS') * 3_600_000);
@@ -87,9 +88,9 @@ export class SessionsService {
       INSERT INTO sessions (id_hash, user_id, kc_session_id, access_token_enc, refresh_token_enc, id_token_enc,
                             access_expires_at, csrf_token, ip, user_agent, expires_at, previous_login_at)
       VALUES (${idHash}, ${input.userId}, ${input.tokens.sid ?? null}, ${enc.access}, ${enc.refresh}, ${enc.id},
-              ${enc.accessExpiresAt}, ${randomToken(32)}, ${input.ip}, ${input.userAgent?.slice(0, 512) ?? null},
+              ${enc.accessExpiresAt}, ${csrfToken}, ${input.ip}, ${input.userAgent?.slice(0, 512) ?? null},
               ${expiresAt}, ${input.previousLoginAt})`;
-    return { sid, expiresAt };
+    return { sid, csrfToken, expiresAt };
   }
 
   async find(sid: string): Promise<SessionContext | null> {

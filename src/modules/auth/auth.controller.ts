@@ -23,7 +23,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { AppConfig } from '../../config/app-config.service';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
-import { ErrorCode, type SessionInfo } from '../../shared';
+import { ErrorCode, isRoleCode, type SessionInfo } from '../../shared';
 import { AuditService } from '../audit/audit.service';
 import {
   loginCookieName,
@@ -31,7 +31,9 @@ import {
   sessionCookieName,
   sessionCookieOptions,
 } from './cookies';
-import { OIDC_CLIENT, type OidcClient } from './oidc.client';
+import { assertSameOrigin } from './auth.guard';
+import { LoginDto } from './login.dto';
+import { OIDC_CLIENT, OidcError, type OidcClient, type TokenSet } from './oidc.client';
 import { safeReturnTo } from './return-to';
 import { SessionsService, TOKEN_CIPHER, type SessionContext } from './sessions.service';
 
@@ -62,13 +64,109 @@ export class AuthController {
     this.secure = config.get('COOKIE_SECURE');
   }
 
+  private async findLoginUser(keycloakId: string) {
+    const [user] = await this.sql<
+      {
+        id: string;
+        firstName: string;
+        lastName: string;
+        email: string;
+        isActive: boolean;
+        lastLoginAt: Date | null;
+      }[]
+    >`
+      SELECT id, first_name, last_name, email::text, is_active, last_login_at FROM users
+      WHERE keycloak_id = ${keycloakId} AND deleted_at IS NULL`;
+    return user;
+  }
+
+  private async openSession(
+    user: { id: string; lastLoginAt: Date | null },
+    tokens: TokenSet,
+    req: Request,
+    res: Response,
+  ): Promise<{ csrfToken: string; expiresAt: Date }> {
+    const previous = (req.cookies as Record<string, string | undefined> | undefined)?.[
+      sessionCookieName(this.secure)
+    ];
+    if (previous) {
+      const old = await this.sessions.find(previous);
+      if (old) await this.sessions.delete(old.idHash);
+    }
+    await this.sql`UPDATE users SET last_login_at = now() WHERE id = ${user.id}`;
+    const { sid, csrfToken, expiresAt } = await this.sessions.create({
+      userId: user.id,
+      tokens,
+      ip: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+      previousLoginAt: user.lastLoginAt,
+    });
+    await this.audit.recordSafe({
+      actorId: user.id,
+      action: 'auth.login',
+      entity: 'session',
+      ip: req.ip,
+    });
+    res.cookie(sessionCookieName(this.secure), sid, sessionCookieOptions(this.secure, expiresAt));
+    return { csrfToken, expiresAt };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('login')
+  @HttpCode(200)
+  async passwordLogin(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionInfo> {
+    assertSameOrigin(req, new URL(this.config.get('PUBLIC_URL')).origin);
+
+    let tokens: TokenSet;
+    try {
+      tokens = await this.oidc.passwordGrant(dto.email, dto.password);
+    } catch (error) {
+      if (error instanceof OidcError && error.passwordFailure === 'invalid') {
+        throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+      }
+      if (error instanceof OidcError && error.passwordFailure === 'disabled') {
+        throw new AppException(ErrorCode.USER_BLOCKED);
+      }
+      this.logger.error({ err: error }, 'Password login failed');
+      throw new AppException(ErrorCode.IDENTITY_PROVIDER_ERROR);
+    }
+
+    const user = await this.findLoginUser(tokens.sub);
+    if (!user || !user.isActive) {
+      await this.oidc.revoke(tokens.refreshToken).catch(() => undefined);
+      throw new AppException(user ? ErrorCode.USER_BLOCKED : ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    const session = await this.openSession(user, tokens, req, res);
+    const [roles] = await this.sql<{ codes: string[] }[]>`
+      SELECT COALESCE(array_agg(r.code ORDER BY r.id), '{}') AS codes
+      FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ${user.id}`;
+    return {
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        roles: (roles?.codes ?? []).filter(isRoleCode),
+        lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+      },
+      csrfToken: session.csrfToken,
+      expiresAt: session.expiresAt.toISOString(),
+    };
+  }
+
   private loginPage(error?: string): string {
     return `${this.config.get('PUBLIC_URL')}/login${error ? `?error=${error}` : ''}`;
   }
 
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @Get('login')
+  @Get('sso')
   async login(@Query('returnTo') returnTo: unknown, @Res() res: Response): Promise<void> {
     const tx: LoginTransaction = {
       state: oidc.randomState(),
@@ -129,31 +227,14 @@ export class AuthController {
       return;
     }
 
-    const [user] = await this.sql<{ id: string; isActive: boolean; lastLoginAt: Date | null }[]>`
-      SELECT id, is_active, last_login_at FROM users
-      WHERE keycloak_id = ${tokens.sub} AND deleted_at IS NULL`;
+    const user = await this.findLoginUser(tokens.sub);
     if (!user || !user.isActive) {
       await this.oidc.revoke(tokens.refreshToken).catch(() => undefined);
       res.redirect(303, this.loginPage(user ? 'blocked' : 'no_access'));
       return;
     }
 
-    await this.sql`UPDATE users SET last_login_at = now() WHERE id = ${user.id}`;
-    const { sid, expiresAt } = await this.sessions.create({
-      userId: user.id,
-      tokens,
-      ip: req.ip ?? null,
-      userAgent: req.headers['user-agent'] ?? null,
-      previousLoginAt: user.lastLoginAt,
-    });
-    await this.audit.recordSafe({
-      actorId: user.id,
-      action: 'auth.login',
-      entity: 'session',
-      ip: req.ip,
-    });
-
-    res.cookie(sessionCookieName(this.secure), sid, sessionCookieOptions(this.secure, expiresAt));
+    await this.openSession(user, tokens, req, res);
     res.redirect(303, `${this.config.get('PUBLIC_URL')}${tx.returnTo}`);
   }
 

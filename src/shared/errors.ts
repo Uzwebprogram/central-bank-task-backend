@@ -1,6 +1,7 @@
 export const ErrorCode = {
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   UNAUTHORIZED: 'UNAUTHORIZED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
   CSRF_INVALID: 'CSRF_INVALID',
   FORBIDDEN: 'FORBIDDEN',
@@ -22,6 +23,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   VALIDATION_ERROR: "Ma'lumotlar noto'g'ri kiritilgan",
   UNAUTHORIZED: 'Tizimga kirishingiz kerak',
+  INVALID_CREDENTIALS: "Email yoki parol noto'g'ri",
   SESSION_EXPIRED: 'Sessiya muddati tugadi, qaytadan kiring',
   CSRF_INVALID: "So'rov tasdiqlanmadi, sahifani yangilab qayta urinib ko'ring",
   FORBIDDEN: "Bu sahifani ko'rish uchun sizda ruxsat yo'q",
@@ -34,6 +36,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   EMAIL_TAKEN: 'Bunday email bilan foydalanuvchi allaqachon mavjud',
   CONFLICT: "Ma'lumotlar ziddiyati",
   TOO_MANY_REQUESTS: "Juda ko'p urinish, 1 daqiqadan keyin qayta urinib ko'ring",
-  IDENTITY_PROVIDER_ERROR: "Autentifikatsiya xizmati vaqtincha ishlamayapti, keyinroq urinib ko'ring",
+  IDENTITY_PROVIDER_ERROR:
+    "Autentifikatsiya xizmati vaqtincha ishlamayapti, keyinroq urinib ko'ring",
   INTERNAL_ERROR: 'Serverda kutilmagan xatolik',
 };

@@ -12,6 +12,15 @@ import { SessionsService } from './sessions.service';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+export function assertSameOrigin(request: Request, origin: string): void {
+  const sent = request.headers.origin;
+  const fetchSite = request.headers['sec-fetch-site'];
+  if (sent !== undefined && sent !== origin) throw new AppException(ErrorCode.CSRF_INVALID);
+  if (sent === undefined && fetchSite !== undefined && fetchSite !== 'same-origin') {
+    throw new AppException(ErrorCode.CSRF_INVALID);
+  }
+}
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   private readonly cookieName: string;

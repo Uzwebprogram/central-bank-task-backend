@@ -15,6 +15,8 @@ export interface LoginChecks {
   nonce: string;
 }
 
+export type PasswordFailure = 'invalid' | 'disabled' | 'unavailable';
+
 export interface LogoutTokenClaims {
   sub?: string;
   sid?: string;
@@ -23,6 +25,7 @@ export interface LogoutTokenClaims {
 export interface OidcClient {
   authorizationUrl(params: { state: string; nonce: string; codeVerifier: string }): Promise<string>;
   exchangeCode(callbackUrl: URL, checks: LoginChecks): Promise<TokenSet>;
+  passwordGrant(email: string, password: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   revoke(refreshToken: string): Promise<void>;
   endSessionUrl(idToken: string | undefined): Promise<string | null>;
@@ -33,6 +36,7 @@ export class OidcError extends Error {
   constructor(
     message: string,
     readonly invalidGrant = false,
+    readonly passwordFailure?: PasswordFailure,
   ) {
     super(message);
   }

@@ -5,19 +5,19 @@ import type { PaginationMeta } from '../../shared';
 export class PaginationQueryDto {
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: "page butun son bo'lishi kerak" })
-  @Min(1, { message: "page kamida 1 bo'lishi kerak" })
+  @IsInt({ message: 'validation.page' })
+  @Min(1, { message: 'validation.page' })
   page: number = 1;
 
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: "limit butun son bo'lishi kerak" })
-  @Min(1, { message: "limit kamida 1 bo'lishi kerak" })
-  @Max(100, { message: 'limit 100 dan oshmasligi kerak' })
+  @IsInt({ message: 'validation.limit' })
+  @Min(1, { message: 'validation.limit' })
+  @Max(100, { message: 'validation.limit' })
   limit: number = 10;
 
   @IsOptional()
-  @IsIn(['asc', 'desc'], { message: "order faqat asc yoki desc bo'lishi mumkin" })
+  @IsIn(['asc', 'desc'], { message: 'validation.order' })
   order: 'asc' | 'desc' = 'desc';
 
   get offset(): number {

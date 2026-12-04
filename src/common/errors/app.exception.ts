@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { ERROR_MESSAGES, ErrorCode, type ApiFieldError } from '../../shared';
+import { ErrorCode, type ApiFieldError } from '../../shared';
 
 const STATUS_BY_CODE: Record<ErrorCode, HttpStatus> = {
   VALIDATION_ERROR: HttpStatus.BAD_REQUEST,
@@ -23,9 +23,8 @@ const STATUS_BY_CODE: Record<ErrorCode, HttpStatus> = {
 export class AppException extends HttpException {
   constructor(
     readonly code: ErrorCode,
-    message: string = ERROR_MESSAGES[code],
     readonly details?: ApiFieldError[],
   ) {
-    super(message, STATUS_BY_CODE[code]);
+    super(code, STATUS_BY_CODE[code]);
   }
 }

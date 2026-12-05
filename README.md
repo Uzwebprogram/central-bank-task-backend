@@ -75,6 +75,7 @@ Messages follow `Accept-Language` (`uz` default, `ru`, `en`).
 | GET                  | `/api/v1/payments`, `/payments/summary` | PAYMENT   |
 | GET                  | `/api/v1/reports`, `/reports/summary`   | REPORTS   |
 | GET                  | `/api/v1/audit-logs`                    | ADMIN     |
+| GET                  | `/api/v1/api-logs`                      | ADMIN     |
 | GET                  | `/api/v1/health`                        | public    |
 
 ## Run everything with Docker
@@ -149,6 +150,7 @@ src/
     auth/      OIDC client, sessions, guard, auth endpoints
     identity/  Keycloak Admin API client
     users/ roles/ payments/ reports/ audit/ health/
+    api-logs/  middleware that logs every request (user, IP, endpoint, masked body)
   shared/      contracts shared with the frontend (roles, validation, errors)
 infra/
   keycloak/    image, realm, login theme

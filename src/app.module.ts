@@ -8,6 +8,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { AppConfig } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
+import { ApiLogsModule } from './modules/api-logs/api-logs.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
@@ -52,6 +53,7 @@ import { UsersModule } from './modules/users/users.module';
     DatabaseModule,
     IdentityModule,
     AuditModule,
+    ApiLogsModule,
     AuthModule,
     HealthModule,
     RolesModule,

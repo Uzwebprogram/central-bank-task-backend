@@ -1,5 +1,15 @@
-import { Transform } from 'class-transformer';
-import { IsIn, IsISO8601, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 export const PAYMENT_STATUSES = ['SUCCESS', 'PENDING', 'CANCELLED'] as const;
@@ -52,4 +62,13 @@ export class ListPaymentsQueryDto extends PaginationQueryDto {
   @Matches(DATE, { message: 'validation.date' })
   @IsISO8601({ strict: true }, { message: 'validation.date' })
   to?: string;
+}
+
+export class DailyPaymentsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'validation.invalid' })
+  @Min(7, { message: 'validation.invalid' })
+  @Max(90, { message: 'validation.invalid' })
+  days: number = 30;
 }

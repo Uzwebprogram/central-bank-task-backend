@@ -32,6 +32,11 @@ export interface ApiLogEntry {
   createdAt: string;
 }
 
+export interface ApiLogStats {
+  hourly: { hour: string; total: number; errors: number; avgMs: number }[];
+  topPaths: { method: string; path: string; count: number }[];
+}
+
 interface ApiLogRow extends Omit<ApiLogEntry, 'user' | 'createdAt'> {
   userId: string | null;
   userName: string | null;
@@ -94,5 +99,37 @@ export class ApiLogsService {
       total,
       q,
     );
+  }
+
+  async stats(): Promise<ApiLogStats> {
+    const sql = this.sql;
+    const hourly = await sql<{ hour: Date; total: number; errors: number; avgMs: number }[]>`
+      WITH hours AS (
+        SELECT generate_series(date_trunc('hour', now()) - interval '23 hours',
+                               date_trunc('hour', now()), interval '1 hour') AS hour
+      )
+      SELECT h.hour,
+             count(l.id)::int AS total,
+             count(l.id) FILTER (WHERE l.status_code >= 400)::int AS errors,
+             COALESCE(round(avg(l.duration_ms)), 0)::int AS avg_ms
+      FROM hours h
+      LEFT JOIN api_logs l
+        ON l.created_at >= h.hour AND l.created_at < h.hour + interval '1 hour'
+      GROUP BY h.hour
+      ORDER BY h.hour`;
+    const topPaths = await sql<{ method: string; path: string; count: number }[]>`
+      SELECT method,
+             regexp_replace(path, '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
+                            ':id', 'g') AS path,
+             count(*)::int AS count
+      FROM api_logs
+      WHERE created_at >= now() - interval '24 hours'
+      GROUP BY 1, 2
+      ORDER BY count DESC, path
+      LIMIT 6`;
+    return {
+      hourly: hourly.map((r) => ({ ...r, hour: r.hour.toISOString() })),
+      topPaths,
+    };
   }
 }

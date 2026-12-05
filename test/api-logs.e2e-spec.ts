@@ -82,4 +82,23 @@ describe('api logs (e2e)', () => {
     await payment.get('/api-logs').expect(403);
     await admin.get('/api-logs?status=3xx').expect(400);
   });
+
+  it('counts requests per hour and the busiest endpoints', async () => {
+    await admin.get('/roles').expect(200);
+    await admin.get('/roles').expect(200);
+    let stats = (await admin.get('/api-logs/stats').expect(200)).body.data;
+    for (let i = 0; i < 20 && !stats.topPaths.length; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      stats = (await admin.get('/api-logs/stats').expect(200)).body.data;
+    }
+    expect(stats.hourly).toHaveLength(24);
+    const total = stats.hourly.reduce((s: number, h: { total: number }) => s + h.total, 0);
+    expect(total).toBeGreaterThan(0);
+    expect(
+      stats.topPaths.every((p: { path: string }) => !/[0-9a-f]{8}-[0-9a-f]{4}/.test(p.path)),
+    ).toBe(true);
+
+    const payments = await login(ctx, 'aziz.karimov@bank.uz');
+    await payments.get('/api-logs/stats').expect(403);
+  });
 });

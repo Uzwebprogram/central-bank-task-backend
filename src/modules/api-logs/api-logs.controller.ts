@@ -15,4 +15,9 @@ export class ApiLogsController {
   list(@Query() query: ListApiLogsQueryDto) {
     return this.apiLogs.list(query);
   }
+
+  @Get('stats')
+  stats() {
+    return this.apiLogs.stats();
+  }
 }

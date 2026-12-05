@@ -5,7 +5,7 @@ import { Paginated } from '../../common/dto/pagination.dto';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
 import { RoleCode } from '../../shared';
-import { ListPaymentsQueryDto, PaymentFiltersDto } from './payments.dto';
+import { DailyPaymentsQueryDto, ListPaymentsQueryDto, PaymentFiltersDto } from './payments.dto';
 
 interface PaymentRow {
   id: string;
@@ -74,5 +74,26 @@ export class PaymentsController {
         CANCELLED: bucket('CANCELLED'),
       },
     };
+  }
+
+  @Get('daily')
+  async daily(@Query() query: DailyPaymentsQueryDto) {
+    const rows = await this.sql<{ date: string; count: number; success: number; amount: string }[]>`
+      WITH days AS (
+        SELECT generate_series(
+          (now() AT TIME ZONE 'Asia/Tashkent')::date - (${query.days}::int - 1),
+          (now() AT TIME ZONE 'Asia/Tashkent')::date,
+          interval '1 day'
+        )::date AS day
+      )
+      SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
+             count(p.id)::int AS count,
+             count(p.id) FILTER (WHERE p.status = 'SUCCESS')::int AS success,
+             COALESCE(sum(p.amount) FILTER (WHERE p.status = 'SUCCESS'), 0) AS amount
+      FROM days d
+      LEFT JOIN payments p ON (p.created_at AT TIME ZONE 'Asia/Tashkent')::date = d.day
+      GROUP BY d.day
+      ORDER BY d.day`;
+    return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
   }
 }

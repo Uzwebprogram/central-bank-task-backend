@@ -26,6 +26,24 @@ describe('payments and reports (e2e)', () => {
     await agent.get('/payments?from=2026-13-01').expect(400);
   });
 
+  it('returns one row per day for the payments chart', async () => {
+    const agent = await login(ctx, 'aziz.karimov@bank.uz');
+    const res = await agent.get('/payments/daily?days=14').expect(200);
+    const days = res.body.data as {
+      date: string;
+      count: number;
+      success: number;
+      amount: number;
+    }[];
+    expect(days).toHaveLength(14);
+    expect(days[0]!.date < days[13]!.date).toBe(true);
+    expect(days.every((d) => d.success <= d.count && typeof d.amount === 'number')).toBe(true);
+
+    await agent.get('/payments/daily?days=500').expect(400);
+    const reports = await login(ctx, 'dilnoza.yusupova@bank.uz');
+    await reports.get('/payments/daily').expect(403);
+  });
+
   it('builds the monthly summary', async () => {
     const agent = await login(ctx, 'dilnoza.yusupova@bank.uz');
     const res = await agent.get('/reports/summary').expect(200);

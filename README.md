@@ -47,7 +47,7 @@ and can only be given by the seed.
 | Validation | class-validator DTOs, zod for environment variables                       |
 | Security   | helmet, throttler, encrypted token storage, CSRF guard, nginx rate limits |
 | Logs       | pino with request ids, cookies and CSRF headers redacted                  |
-| Docs       | Swagger at `/api/docs` when `SWAGGER_ENABLED=true`                        |
+| Docs       | Swagger at `/api/docs` when `SWAGGER_ENABLED=true`, behind Basic auth (`SWAGGER_USER` / `SWAGGER_PASSWORD`) |
 | Tests      | Jest unit tests, e2e with Supertest against a real PostgreSQL             |
 
 ## API

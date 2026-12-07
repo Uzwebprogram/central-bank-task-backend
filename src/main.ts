@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { basicAuth } from './common/middleware/basic-auth.middleware';
 import { createValidationPipe } from './common/pipes/validation.pipe';
 import { AppConfig } from './config/app-config.service';
 import { createSql } from './database/create-sql';
@@ -42,6 +43,10 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   if (config.get('SWAGGER_ENABLED')) {
+    app.use(
+      ['/api/docs', '/api/docs-json', '/api/docs-yaml'],
+      basicAuth(config.get('SWAGGER_USER')!, config.get('SWAGGER_PASSWORD')!),
+    );
     const document = SwaggerModule.createDocument(
       app,
       new DocumentBuilder()

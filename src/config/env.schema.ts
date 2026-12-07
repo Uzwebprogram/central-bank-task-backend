@@ -8,7 +8,7 @@ const flag = (fallback: 'true' | 'false') =>
     .transform((value) => value === 'true');
 const bool = flag('true');
 
-export const envSchema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
@@ -39,11 +39,21 @@ export const envSchema = z.object({
   SESSION_MAX_HOURS: z.coerce.number().int().positive().default(10),
   COOKIE_SECURE: bool,
 
-  SWAGGER_ENABLED: bool,
+  SWAGGER_ENABLED: flag('false'),
+  SWAGGER_USER: z.string().min(1).optional(),
+  SWAGGER_PASSWORD: z.string().min(12).optional(),
 
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
   BROWSER_LOGOUT: flag('false'),
   SEED_ON_START: flag('false'),
+});
+
+export const envSchema = baseSchema.superRefine((env, ctx) => {
+  if (!env.SWAGGER_ENABLED) return;
+  for (const key of ['SWAGGER_USER', 'SWAGGER_PASSWORD'] as const) {
+    if (!env[key])
+      ctx.addIssue({ code: 'custom', path: [key], message: 'required when SWAGGER_ENABLED=true' });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

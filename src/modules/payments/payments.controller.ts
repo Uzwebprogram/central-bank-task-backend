@@ -1,10 +1,18 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiErrors,
+  ApiOkEnvelope,
+  SESSION_ERRORS,
+  SessionAuth,
+} from '../../common/swagger/api-response.decorator';
+
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Paginated } from '../../common/dto/pagination.dto';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
-import { RoleCode } from '../../shared';
+import { ErrorCode, RoleCode } from '../../shared';
+import { DailyPaymentsDto, PaymentDto, PaymentSummaryDto } from './payment-response.dto';
 import { DailyPaymentsQueryDto, ListPaymentsQueryDto, PaymentFiltersDto } from './payments.dto';
 
 interface PaymentRow {
@@ -36,6 +44,10 @@ export class PaymentsController {
       ${f.to ? sql`AND created_at < ${f.to}::date + 1` : sql``}`;
   }
 
+  @ApiOperation({ summary: 'List payments (PAYMENT)' })
+  @SessionAuth()
+  @ApiOkEnvelope(PaymentDto, { paginated: true })
+  @ApiErrors('/api/v1/payments', ErrorCode.VALIDATION_ERROR, ...SESSION_ERRORS, ErrorCode.FORBIDDEN)
   @Get()
   async list(@Query() query: ListPaymentsQueryDto) {
     const where = this.filters(query);
@@ -53,6 +65,15 @@ export class PaymentsController {
     );
   }
 
+  @ApiOperation({ summary: 'Count and sum by status for the same filters (PAYMENT)' })
+  @SessionAuth()
+  @ApiOkEnvelope(PaymentSummaryDto)
+  @ApiErrors(
+    '/api/v1/payments/summary',
+    ErrorCode.VALIDATION_ERROR,
+    ...SESSION_ERRORS,
+    ErrorCode.FORBIDDEN,
+  )
   @Get('summary')
   async summary(@Query() query: PaymentFiltersDto) {
     const rows = await this.sql<{ status: string; count: number; amount: string }[]>`
@@ -76,6 +97,15 @@ export class PaymentsController {
     };
   }
 
+  @ApiOperation({ summary: 'One row per day for the last N days, Tashkent time (PAYMENT)' })
+  @SessionAuth()
+  @ApiOkEnvelope(DailyPaymentsDto, { isArray: true })
+  @ApiErrors(
+    '/api/v1/payments/daily',
+    ErrorCode.VALIDATION_ERROR,
+    ...SESSION_ERRORS,
+    ErrorCode.FORBIDDEN,
+  )
   @Get('daily')
   async daily(@Query() query: DailyPaymentsQueryDto) {
     const rows = await this.sql<{ date: string; count: number; success: number; amount: string }[]>`

@@ -11,7 +11,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import * as oidc from 'openid-client';
@@ -20,6 +20,15 @@ import { Public } from '../../common/decorators/public.decorator';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator';
 import { TokenCipher } from '../../common/crypto/token-cipher';
 import { AppException } from '../../common/errors/app.exception';
+import {
+  ApiErrors,
+  ApiOkEnvelope,
+  SESSION_ERRORS,
+  SessionAuth,
+  WRITE_ERRORS,
+  WriteAuth,
+} from '../../common/swagger/api-response.decorator';
+import { ErrorCode as E } from '../../shared';
 import { AppConfig } from '../../config/app-config.service';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
@@ -33,6 +42,12 @@ import {
 } from './cookies';
 import { assertSameOrigin } from './auth.guard';
 import { LoginDto } from './login.dto';
+import {
+  ActiveSessionDto,
+  LogoutResultDto,
+  RevokedSessionsDto,
+  SessionInfoDto,
+} from './auth-response.dto';
 import { OIDC_CLIENT, OidcError, type OidcClient, type TokenSet } from './oidc.client';
 import { safeReturnTo } from './return-to';
 import { SessionsService, TOKEN_CIPHER, type SessionContext } from './sessions.service';
@@ -113,6 +128,22 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Sign in with email and password',
+    description:
+      'Sets the __Host-urm_sid session cookie (HttpOnly). Keep csrfToken for writes. ' +
+      'Limited to 10 attempts a minute.',
+  })
+  @ApiOkEnvelope(SessionInfoDto, { description: 'Signed in; Set-Cookie: __Host-urm_sid=...' })
+  @ApiErrors(
+    '/api/v1/auth/login',
+    E.VALIDATION_ERROR,
+    E.INVALID_CREDENTIALS,
+    E.CSRF_INVALID,
+    E.USER_BLOCKED,
+    E.TOO_MANY_REQUESTS,
+    E.IDENTITY_PROVIDER_ERROR,
+  )
   @Post('login')
   @HttpCode(200)
   async passwordLogin(
@@ -166,6 +197,17 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Sign in through Keycloak's own page (optional)",
+    description: 'Redirects (303) to Keycloak; after sign-in the browser comes back to returnTo.',
+  })
+  @ApiQuery({
+    name: 'returnTo',
+    required: false,
+    example: '/users',
+    description: 'App path to open after sign-in',
+  })
+  @ApiResponse({ status: 303, description: 'Redirect to the Keycloak login page' })
   @Get('sso')
   async login(@Query('returnTo') returnTo: unknown, @Res() res: Response): Promise<void> {
     const tx: LoginTransaction = {
@@ -238,6 +280,10 @@ export class AuthController {
     res.redirect(303, `${this.config.get('PUBLIC_URL')}${tx.returnTo}`);
   }
 
+  @ApiOperation({ summary: 'Current user and a fresh CSRF token' })
+  @SessionAuth()
+  @ApiOkEnvelope(SessionInfoDto)
+  @ApiErrors('/api/v1/auth/session', ...SESSION_ERRORS)
   @Get('session')
   session(
     @CurrentUser() user: Express.AuthenticatedUser,
@@ -257,6 +303,10 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Sign out and end this session' })
+  @WriteAuth()
+  @ApiOkEnvelope(LogoutResultDto, { message: 'messages.loggedOut' })
+  @ApiErrors('/api/v1/auth/logout', ...WRITE_ERRORS)
   @Post('logout')
   @HttpCode(200)
   @ResponseMessage('messages.loggedOut')
@@ -286,6 +336,10 @@ export class AuthController {
     return { redirectTo };
   }
 
+  @ApiOperation({ summary: "The user's active sessions, current one first" })
+  @SessionAuth()
+  @ApiOkEnvelope(ActiveSessionDto, { isArray: true })
+  @ApiErrors('/api/v1/auth/sessions', ...SESSION_ERRORS)
   @Get('sessions')
   listSessions(
     @CurrentUser() user: Express.AuthenticatedUser,
@@ -294,6 +348,10 @@ export class AuthController {
     return this.sessions.listForUser(user.id, session.idHash);
   }
 
+  @ApiOperation({ summary: 'Sign out everywhere else (all sessions but this one)' })
+  @WriteAuth()
+  @ApiOkEnvelope(RevokedSessionsDto, { message: 'messages.sessionsRevoked' })
+  @ApiErrors('/api/v1/auth/sessions', ...WRITE_ERRORS)
   @Delete('sessions')
   @ResponseMessage('messages.sessionsRevoked')
   async revokeOthers(

@@ -1,5 +1,7 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOkEnvelope } from '../../common/swagger/api-response.decorator';
+import { HealthDto } from './health.dto';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import type { Sql } from '../../database/create-sql';
@@ -12,6 +14,9 @@ import { SQL } from '../../database/database.constants';
 export class HealthController {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
+  @ApiOperation({ summary: 'Liveness and database check (public)' })
+  @ApiOkEnvelope(HealthDto)
+  @ApiResponse({ status: 503, description: 'Database is not reachable' })
   @Get()
   async check(): Promise<{ status: 'ok'; database: 'up' }> {
     try {

@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ErrorCode, type ApiFieldError } from '../../shared';
 
-const STATUS_BY_CODE: Record<ErrorCode, HttpStatus> = {
+export const STATUS_BY_CODE: Record<ErrorCode, HttpStatus> = {
   VALIDATION_ERROR: HttpStatus.BAD_REQUEST,
   UNAUTHORIZED: HttpStatus.UNAUTHORIZED,
   INVALID_CREDENTIALS: HttpStatus.UNAUTHORIZED,

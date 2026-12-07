@@ -1,11 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { basicAuth } from './common/middleware/basic-auth.middleware';
+import { buildSwaggerDocument } from './common/swagger/document';
 import { createValidationPipe } from './common/pipes/validation.pipe';
 import { AppConfig } from './config/app-config.service';
 import { createSql } from './database/create-sql';
@@ -47,15 +48,10 @@ async function bootstrap(): Promise<void> {
       ['/api/docs', '/api/docs-json', '/api/docs-yaml'],
       basicAuth(config.get('SWAGGER_USER')!, config.get('SWAGGER_PASSWORD')!),
     );
-    const document = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder()
-        .setTitle('User & Role Management API')
-        .setVersion('1.0')
-        .addCookieAuth('__Host-urm_sid')
-        .build(),
-    );
-    SwaggerModule.setup('api/docs', app, document);
+    const document = buildSwaggerDocument(app);
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: { persistAuthorization: true, displayRequestDuration: true },
+    });
   }
 
   const sql = createSql(config.get('DATABASE_URL'), { max: 1 });

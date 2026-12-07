@@ -1,34 +1,18 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiErrors,
+  ApiOkEnvelope,
+  SESSION_ERRORS,
+  SessionAuth,
+} from '../../common/swagger/api-response.decorator';
+
 import { Roles } from '../../common/decorators/roles.decorator';
-import { Paginated, PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { Paginated } from '../../common/dto/pagination.dto';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
-import { RoleCode } from '../../shared';
-
-export class ListReportsQueryDto extends PaginationQueryDto {
-  @IsOptional()
-  @IsIn(['MONTHLY', 'QUARTERLY', 'YEARLY'], { message: 'validation.enum' })
-  type?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'validation.year' })
-  @Min(2000, { message: 'validation.year' })
-  @Max(2100, { message: 'validation.year' })
-  year?: number;
-}
-
-export class SummaryQueryDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt({ message: 'validation.year' })
-  @Min(2000, { message: 'validation.year' })
-  @Max(2100, { message: 'validation.year' })
-  year?: number;
-}
+import { ErrorCode, RoleCode } from '../../shared';
+import { ListReportsQueryDto, ReportDto, ReportSummaryDto, SummaryQueryDto } from './reports.dto';
 
 interface ReportRow {
   id: string;
@@ -49,6 +33,10 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export class ReportsController {
   constructor(@Inject(SQL) private readonly sql: Sql) {}
 
+  @ApiOperation({ summary: 'List reports (REPORTS)' })
+  @SessionAuth()
+  @ApiOkEnvelope(ReportDto, { paginated: true })
+  @ApiErrors('/api/v1/reports', ErrorCode.VALIDATION_ERROR, ...SESSION_ERRORS, ErrorCode.FORBIDDEN)
   @Get()
   async list(@Query() query: ListReportsQueryDto) {
     const sql = this.sql;
@@ -76,6 +64,15 @@ export class ReportsController {
     );
   }
 
+  @ApiOperation({ summary: 'Monthly revenue, year to date and change against last year (REPORTS)' })
+  @SessionAuth()
+  @ApiOkEnvelope(ReportSummaryDto)
+  @ApiErrors(
+    '/api/v1/reports/summary',
+    ErrorCode.VALIDATION_ERROR,
+    ...SESSION_ERRORS,
+    ErrorCode.FORBIDDEN,
+  )
   @Get('summary')
   async summary(@Query() query: SummaryQueryDto) {
     const years = await this.sql<{ year: number }[]>`

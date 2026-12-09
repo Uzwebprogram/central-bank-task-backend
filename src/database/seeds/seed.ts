@@ -4,7 +4,14 @@ import {
   type IdentityInput,
 } from '../../modules/identity/keycloak-admin.client';
 import type { Sql } from '../create-sql';
-import { buildPayments, buildReports, DEMO_USERS, ROLES, type DemoUser } from './demo-data';
+import {
+  buildPaymentHistory,
+  buildPayments,
+  buildReports,
+  DEMO_USERS,
+  ROLES,
+  type DemoUser,
+} from './demo-data';
 
 export type EnsureIdentity = (input: IdentityInput, password: string) => Promise<string>;
 
@@ -84,6 +91,26 @@ async function seedPayments(sql: Sql): Promise<number> {
   return rows.length;
 }
 
+async function seedPaymentHistory(sql: Sql): Promise<number> {
+  const [state] = await sql<{ earliest: Date | null; history: number }[]>`
+    SELECT min(created_at) AS earliest,
+           count(*) FILTER (WHERE reference LIKE 'PAY-H-%')::int AS history
+    FROM payments`;
+  if (!state?.earliest || state.history > 0) return 0;
+  const rows = buildPaymentHistory(state.earliest).map((p) => ({
+    reference: p.reference,
+    payer_name: p.payerName,
+    amount: p.amount,
+    method: p.method,
+    status: p.status,
+    created_at: p.createdAt,
+  }));
+  for (let i = 0; i < rows.length; i += 500) {
+    await sql`INSERT INTO payments ${sql(rows.slice(i, i + 500))}`;
+  }
+  return rows.length;
+}
+
 async function seedReports(sql: Sql): Promise<number> {
   const [{ count } = { count: 0 }] = await sql<
     { count: number }[]
@@ -142,5 +169,6 @@ export async function seed(
   }
 
   log(`payments inserted: ${await seedPayments(sql)}`);
+  log(`older payments inserted: ${await seedPaymentHistory(sql)}`);
   log(`reports inserted: ${await seedReports(sql)}`);
 }

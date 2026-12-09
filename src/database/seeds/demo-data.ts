@@ -159,6 +159,32 @@ export function buildPayments(
   });
 }
 
+export function buildPaymentHistory(
+  until: Date,
+  from = new Date('2024-12-01T09:00:00+05:00'),
+): MockPayment[] {
+  const rand = mulberry32(1991);
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)] as T;
+  const rows: MockPayment[] = [];
+  for (let t = until.getTime() - (4 + rand() * 6) * 3_600_000; t > from.getTime();) {
+    const payerName = pick(PAYERS);
+    const isCompany = payerName.includes('"');
+    const method = isCompany ? 'TRANSFER' : pick(['CARD', 'CARD', 'CASH'] as const);
+    const base = isCompany ? 5_000_000 + rand() * 90_000_000 : 150_000 + rand() * 8_000_000;
+    const roll = rand();
+    rows.push({
+      reference: `PAY-H-${String(rows.length + 1).padStart(5, '0')}`,
+      payerName,
+      amount: Math.round(base / 1000) * 1000,
+      method,
+      status: roll < 0.8 ? 'SUCCESS' : roll < 0.9 ? 'PENDING' : 'CANCELLED',
+      createdAt: new Date(t),
+    });
+    t -= (4 + rand() * 8) * 3_600_000;
+  }
+  return rows;
+}
+
 export interface MockReport {
   title: string;
   type: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';

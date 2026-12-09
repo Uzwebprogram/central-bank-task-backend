@@ -12,6 +12,9 @@ import { Paginated } from '../../common/dto/pagination.dto';
 import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
 import { ErrorCode, RoleCode } from '../../shared';
+import { DailyPaymentsDto } from '../payments/payment-response.dto';
+import { paymentTrend } from '../payments/payment-trend';
+import { PaymentTrendQueryDto } from '../payments/payments.dto';
 import { ListReportsQueryDto, ReportDto, ReportSummaryDto, SummaryQueryDto } from './reports.dto';
 
 interface ReportRow {
@@ -43,7 +46,9 @@ export class ReportsController {
     const where = sql`
       TRUE
       ${query.type ? sql`AND type = ${query.type}` : sql``}
-      ${query.year ? sql`AND extract(year FROM period_to) = ${query.year}` : sql``}`;
+      ${query.year ? sql`AND extract(year FROM period_to) = ${query.year}` : sql``}
+      ${query.from ? sql`AND period_to >= ${query.from}::date` : sql``}
+      ${query.to ? sql`AND period_from <= ${query.to}::date` : sql``}`;
     const [{ total } = { total: 0 }] = await sql<{ total: number }[]>`
       SELECT count(*)::int AS total FROM reports WHERE ${where}`;
     const rows = await sql<ReportRow[]>`
@@ -100,5 +105,19 @@ export class ReportsController {
       yearOverYear: previous ? Math.round(((yearToDate - previous) / previous) * 1000) / 10 : null,
       availableYears: years.map((y) => y.year),
     };
+  }
+
+  @ApiOperation({ summary: 'Revenue per day, week, month or year in a date range (REPORTS)' })
+  @SessionAuth()
+  @ApiOkEnvelope(DailyPaymentsDto, { isArray: true })
+  @ApiErrors(
+    '/api/v1/reports/revenue',
+    ErrorCode.VALIDATION_ERROR,
+    ...SESSION_ERRORS,
+    ErrorCode.FORBIDDEN,
+  )
+  @Get('revenue')
+  revenue(@Query() query: PaymentTrendQueryDto) {
+    return paymentTrend(this.sql, query);
   }
 }

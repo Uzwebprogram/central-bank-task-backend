@@ -44,6 +44,51 @@ describe('payments and reports (e2e)', () => {
     await reports.get('/payments/daily').expect(403);
   });
 
+  it('groups payments by day, week, month and year for the dashboard filter', async () => {
+    const agent = await login(ctx, 'aziz.karimov@bank.uz');
+    type Point = { date: string; count: number; success: number; amount: number };
+
+    const days = (await agent.get('/payments/trend').expect(200)).body.data as Point[];
+    expect(days).toHaveLength(30);
+
+    const months = (
+      await agent.get('/payments/trend?period=month&from=2026-01-15&to=2026-12-09').expect(200)
+    ).body.data as Point[];
+    expect(months.map((m) => m.date)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}-01`),
+    );
+
+    const weeks = (
+      await agent.get('/payments/trend?period=week&from=2026-11-02&to=2026-11-29').expect(200)
+    ).body.data as Point[];
+    expect(weeks).toHaveLength(4);
+    expect(weeks[0]!.date).toBe('2026-11-02');
+
+    const all = (
+      await agent.get('/payments/trend?period=year&from=2020-01-01&to=2030-12-31').expect(200)
+    ).body.data as Point[];
+    const summary = (await agent.get('/payments/summary').expect(200)).body.data;
+    expect(all.reduce((s, y) => s + y.count, 0)).toBe(summary.total.count);
+
+    await agent.get('/payments/trend?from=2026-12-09&to=2026-12-01').expect(400);
+    await agent.get('/payments/trend?period=day&from=2020-01-01&to=2026-12-01').expect(400);
+    await agent.get('/payments/trend?period=hour').expect(400);
+  });
+
+  it('gives the revenue series and date-filtered list to the reports role', async () => {
+    const agent = await login(ctx, 'dilnoza.yusupova@bank.uz');
+    const res = await agent
+      .get('/reports/revenue?period=month&from=2026-01-01&to=2026-06-30')
+      .expect(200);
+    expect(res.body.data).toHaveLength(6);
+    const list = await agent.get('/reports?from=2026-11-01&to=2026-11-30&limit=100').expect(200);
+    const rows = list.body.data as { periodFrom: string; periodTo: string }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.periodTo >= '2026-11-01' && r.periodFrom <= '2026-11-30')).toBe(
+      true,
+    );
+  });
+
   it('builds the monthly summary', async () => {
     const agent = await login(ctx, 'dilnoza.yusupova@bank.uz');
     const res = await agent.get('/reports/summary').expect(200);

@@ -107,3 +107,33 @@ export class DailyPaymentsQueryDto {
   @Max(90, { message: 'validation.invalid' })
   days: number = 30;
 }
+
+export const TREND_PERIODS = ['day', 'week', 'month', 'year'] as const;
+export type TrendPeriod = (typeof TREND_PERIODS)[number];
+
+export class PaymentTrendQueryDto {
+  @ApiPropertyOptional({ enum: TREND_PERIODS, default: 'day', description: 'Size of one point' })
+  @IsOptional()
+  @IsIn(TREND_PERIODS, { message: 'validation.enum' })
+  period: TrendPeriod = 'day';
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-11-01',
+    description: 'From this day, inclusive. Default depends on the period',
+  })
+  @IsOptional()
+  @Matches(DATE, { message: 'validation.date' })
+  @IsISO8601({ strict: true }, { message: 'validation.date' })
+  from?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-12-09',
+    description: 'Up to this day, inclusive. Default is today (Tashkent)',
+  })
+  @IsOptional()
+  @Matches(DATE, { message: 'validation.date' })
+  @IsISO8601({ strict: true }, { message: 'validation.date' })
+  to?: string;
+}

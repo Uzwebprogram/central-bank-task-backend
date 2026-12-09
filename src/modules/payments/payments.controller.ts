@@ -13,7 +13,13 @@ import type { Sql } from '../../database/create-sql';
 import { SQL } from '../../database/database.constants';
 import { ErrorCode, RoleCode } from '../../shared';
 import { DailyPaymentsDto, PaymentDto, PaymentSummaryDto } from './payment-response.dto';
-import { DailyPaymentsQueryDto, ListPaymentsQueryDto, PaymentFiltersDto } from './payments.dto';
+import {
+  DailyPaymentsQueryDto,
+  ListPaymentsQueryDto,
+  PaymentFiltersDto,
+  PaymentTrendQueryDto,
+} from './payments.dto';
+import { paymentTrend } from './payment-trend';
 
 interface PaymentRow {
   id: string;
@@ -125,5 +131,19 @@ export class PaymentsController {
       GROUP BY d.day
       ORDER BY d.day`;
     return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+  }
+
+  @ApiOperation({ summary: 'Payments per day, week, month or year in a date range (PAYMENT)' })
+  @SessionAuth()
+  @ApiOkEnvelope(DailyPaymentsDto, { isArray: true })
+  @ApiErrors(
+    '/api/v1/payments/trend',
+    ErrorCode.VALIDATION_ERROR,
+    ...SESSION_ERRORS,
+    ErrorCode.FORBIDDEN,
+  )
+  @Get('trend')
+  async trend(@Query() query: PaymentTrendQueryDto) {
+    return paymentTrend(this.sql, query);
   }
 }

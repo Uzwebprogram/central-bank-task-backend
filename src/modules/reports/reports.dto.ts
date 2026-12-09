@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 export const REPORT_TYPES = ['MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
@@ -23,6 +23,26 @@ export class ListReportsQueryDto extends PaginationQueryDto {
   @Min(2000, { message: 'validation.year' })
   @Max(2100, { message: 'validation.year' })
   year?: number;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-01-01',
+    description: 'Only reports whose period ends on or after this day',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'validation.date' })
+  @IsISO8601({ strict: true }, { message: 'validation.date' })
+  from?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-12-31',
+    description: 'Only reports whose period starts on or before this day',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'validation.date' })
+  @IsISO8601({ strict: true }, { message: 'validation.date' })
+  to?: string;
 }
 
 export class SummaryQueryDto {
